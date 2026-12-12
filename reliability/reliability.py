@@ -29,8 +29,6 @@ M-dwarf flares with rotational variability (FL)
 Addition of more variability types is in progress. 
 """
 
-import numpy as np
-import pandas as pd
 import os
 import astropy
 from astropy.io import fits
@@ -96,6 +94,10 @@ rrlyr_files = sorted(glob(rrlyr_path+'*'))
 # Type 2 Cepheid variables, from Improved_Noise folder
 t2cep_path = data_path + 'RGES_filters_T2CEP_lightcurves_final/' # 100 files
 t2cep_files = sorted(glob(t2cep_path+'*'))
+
+# Cataclysmic variables, aka dwarf novae, from Improved_Noise folder
+cv_path = data_path + 'RGES_filters_CV_lightcurves_final/' # 100 files
+cv_files = sorted(glob(cv_path+'*'))
 
 # M dwarf flares, from Improved_Noise folder, first half because folder is too big
 fl1_path = data_path + 'RGES_filters_FL_to_1900_160329609_284_WFmag_21_lightcurves_final/'
@@ -227,6 +229,7 @@ def detection(lc_data, f146_df, labels, t0s, tEs, u0s, t0_anomalies, jacscanomal
 
     return labels, t0s, tEs, u0s, t0_anomalies, jacscanomaly_scores
 
+#"""
 ### ANALYZE RELIABILITY RUNS
 # read in runs
 df_fl1 = pd.read_csv(path+'data/reliability_wg6_fl1.csv')
@@ -239,6 +242,7 @@ df_dsct = pd.read_csv(path+'data/reliability_wg6_dsct.csv')
 df_rrlyr = pd.read_csv(path+'data/reliability_wg6_rrlyr.csv')
 df_cep = pd.read_csv(path+'data/reliability_wg6_cep.csv')
 df_t2cep = pd.read_csv(path+'data/reliability_wg6_t2cep.csv')
+df_cv = pd.read_csv(path+'data/reliability_wg6_cv.csv')
 
 # add column denoting what the injected flavor of variability is
 df_fl1['variability_flavor'] = df_fl1['name'].str.split('_').str[0]
@@ -251,7 +255,20 @@ df_dsct['variability_flavor'] = df_dsct['name'].str.split('-').str[2]
 df_rrlyr['variability_flavor'] = df_rrlyr['name'].str.split('-').str[2]
 df_cep['variability_flavor'] = df_cep['name'].str.split('-').str[2]
 df_t2cep['variability_flavor'] = df_t2cep['name'].str.split('-').str[2]
-df = pd.concat([df_fl1, df_fl2, df_ecl, df_ell, df_hb, df_lpv, df_dsct, df_rrlyr, df_cep, df_t2cep], ignore_index=True)
+df_cv['variability_flavor'] = df_cv['name'].str.split('-').str[2]
+#print(df_lpv.loc[df_lpv.name=='OGLE-BLG-CEP-019']) # oh dear, we've got cross-contamination
+df_fl1 = df_fl1.loc[df_fl1.variability_flavor=='FL']
+df_fl2 = df_fl2.loc[df_fl2.variability_flavor=='FL']
+df_ecl = df_ecl.loc[df_ecl.variability_flavor=='ECL']
+df_ell = df_ell.loc[df_ell.variability_flavor=='ELL']
+df_hb = df_hb.loc[df_hb.variability_flavor=='HB']
+df_lpv = df_lpv.loc[df_lpv.variability_flavor=='LPV']
+df_dsct = df_dsct.loc[df_dsct.variability_flavor=='DSCT']
+df_rrlyr = df_rrlyr.loc[df_rrlyr.variability_flavor=='RRLYR']
+df_cep = df_cep.loc[df_cep.variability_flavor=='CEP']
+df_t2cep = df_t2cep.loc[df_t2cep.variability_flavor=='T2CEP']
+df_cv = df_cv.loc[df_cv.variability_flavor=='DN']
+df = pd.concat([df_fl1, df_fl2, df_ecl, df_ell, df_hb, df_lpv, df_dsct, df_rrlyr, df_cep, df_t2cep, df_cv], ignore_index=True)
 print(df)
 
 print("number of flares: ", len(df_fl1)+len(df_fl2))
@@ -263,6 +280,7 @@ print("number of Delta Scutis: ", len(df_dsct))
 print("number of RR Lyrae stars: ", len(df_rrlyr))
 print("number of Cepheid variables: ", len(df_cep))
 print("number of Type II Cepheids: ", len(df_t2cep))
+print("number of cataclysmic variables: ", len(df_cv))
 df.to_csv(path+'data/reliability_wg6.csv', index=False)
 
 print("")
@@ -280,6 +298,8 @@ print("number of events mistaken for microlensing: ", len(microlensing_score))
 print("fraction of events mistaken for microlensing: ", len(microlensing_score)/len(df))
 print("number of flare events mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='FL']))
 print("fraction of flare events mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='FL'])/(len(df_fl1)+len(df_fl2)))
+print("number of cataclysmic variables mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='DN']))
+print("fraction of cataclysmic variables mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='DN'])/len(df_cv))
 print("fraction of eclipsing binary events mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='ECL'])/len(df_ecl))
 print("fraction of ellipsoidal binary events mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='ELL'])/len(df_ell))
 print("fraction of heartbeat star events mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='HB'])/len(df_hb))
@@ -288,11 +308,12 @@ print("fraction of Delta Scuti events mistaken for microlensing: ", len(microlen
 print("fraction of RR Lyrae events mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='RRLYR'])/len(df_rrlyr))
 print("fraction of Cepheid variable events mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='CEP'])/len(df_cep))
 print("fraction of Type II Cepheid events mistaken for microlensing: ", len(microlensing_score.loc[microlensing_score.variability_flavor=='T2CEP'])/len(df_t2cep))
-
+quit()
+#"""
 
 ### RUN THIS ONCE, THEN NEVER AGAIN
 ### GLOBAL FILES, VARIABLES, AND SETTINGS
-aethra_config = load_config(path+"config/pyAethra_config.yaml") # courtesy of Katie Vandorou; DO NOT CHANGE FILE CONTENTS
+aethra_config = load_config(path+"config/aethra_config_flux.yaml") # courtesy of Katie Vandorou; DO NOT CHANGE FILE CONTENTS
 
 
 ### BEGIN WORKFLOW
@@ -309,6 +330,55 @@ qs = []
 alphas = []
 rhos = []
 
+for i in tqdm(range(len(cv_files))):
+    fits_image_filename = cv_files[i] 
+    try:
+        lc_data, names, f146_df = process_event(cv_path, fits_image_filename, names)
+    except Exception as e:
+        print(f"Error processing {fits_image_filename}: {e}")
+        labels.append(np.nan)
+        t0s.append(np.nan)
+        tEs.append(np.nan)
+        u0s.append(np.nan)
+        t0_anomalies.append(np.nan)
+        jacscanomaly_scores.append(np.nan)
+        continue
+
+    labels, t0s, tEs, u0s, t0_anomalies, jacscanomaly_scores = detection(lc_data, f146_df, labels, t0s, tEs, u0s, t0_anomalies, jacscanomaly_scores)
+
+    """
+    # visualize
+    if labels[i] == 'microlensing' or labels[i] == 'ffp':
+        f146_df['bjd-2450000'] = f146_df['bjd'] - 2450000
+        plt.errorbar(f146_df['bjd-2450000'], f146_df.mag, yerr=f146_df.mag_err, fmt='o', markersize=2, alpha=0.5)
+        plt.xlabel('BJD-2450000')
+        plt.ylabel('F146 mag')
+        plt.gca().invert_yaxis()
+        plt.vlines(t0s[i], min(f146_df.mag), max(f146_df.mag), color='r', linestyle='--', label='t0', zorder=100)
+        plt.title(f"{names[i]}")# | label: {labels[i]} | t0 anomaly: {t0_anomalies[i]} | jacscanomaly score: {jacscanomaly_scores[i]}")
+        plt.legend()
+        plt.tight_layout()
+        plt.show()
+
+        f146_df_zoom = f146_df.loc[f146_df['bjd-2450000'].between(t0s[i]-5*tEs[i], t0s[i]+5*tEs[i])]
+        plt.errorbar(f146_df_zoom['bjd-2450000'], f146_df_zoom.mag, yerr=f146_df_zoom.mag_err, fmt='o', markersize=2, alpha=0.5)
+        plt.xlabel('BJD-2450000')
+        plt.ylabel('F146 mag')
+        plt.gca().invert_yaxis()
+        plt.vlines(t0s[i], min(f146_df_zoom.mag), max(f146_df_zoom.mag), color='r', linestyle='--', label='t0', zorder=100)
+        plt.title(f"{names[i]}, zoomed in")
+        plt.legend()
+        plt.tight_layout()
+        plt.show()
+    else:
+        continue
+    """
+
+df_cv = pd.DataFrame({'name': names, 'label': labels, 't0': t0s, 'tE': tEs, 'u0': u0s, 't0_anomaly': t0_anomalies, 'jacscanomaly_score': jacscanomaly_scores})
+print(df_cv)
+df_cv.to_csv(path+'data/reliability_wg6_cv.csv', index=False)
+
+"""
 # inspect a false positive flare 
 fp_file = fl1_path+'RGES_filters_'+'FL_0_388857263_504_WFmag_20'+'_lightcurves_final.fits'
 fp_lc_data, fp_names, fp_f146_df = process_event(fl1_path, fp_file, [], noise_flag='improved')
@@ -325,9 +395,9 @@ plt.vlines(12620.373692 + 2450000, 19.85, 20.02, color='g', linestyle='--', labe
 plt.legend()
 plt.tight_layout()
 plt.show()
-quit()
-
 """
+
+#"""
 for i in tqdm(range(len(fl1_files))):
     fits_image_filename = fl1_files[i] 
 
@@ -338,9 +408,9 @@ for i in tqdm(range(len(fl1_files))):
 df_fl1 = pd.DataFrame({'name': names, 'label': labels, 't0': t0s, 'tE': tEs, 'u0': u0s, 't0_anomaly': t0_anomalies, 'jacscanomaly_score': jacscanomaly_scores})
 print(df_fl1)
 df_fl1.to_csv(path+'data/reliability_wg6_fl1.csv', index=False)
-"""
+#"""
 
-"""
+#"""
 for i in tqdm(range(len(ecl_files))):
     # on the 130th iteration, there's something wrong with the 213 wavelength file 
     fits_image_filename = ecl_files[i] 
@@ -381,13 +451,12 @@ for i in tqdm(range(len(t2cep_files))):
 df_t2cep = pd.DataFrame({'name': names, 'label': labels, 't0': t0s, 'tE': tEs, 'u0': u0s, 't0_anomaly': t0_anomalies, 'jacscanomaly_score': jacscanomaly_scores})
 print(df_t2cep)
 df_t2cep.to_csv(path+'data/reliability_wg6_t2cep.csv', index=False)
-df = pd.concat([df_ecl, df_t2cep], ignore_index=True)
-print(df)
-df.to_csv(path+'data/reliability_wg6.csv', index=False)
-quit()
-"""
+# df = pd.concat([df_ecl, df_t2cep], ignore_index=True)
+# print(df)
+# df.to_csv(path+'data/reliability_wg6.csv', index=False)
+#"""
 
-"""
+#"""
 for i in tqdm(range(len(fl2_files))):
     fits_image_filename = fl2_files[i] 
 
@@ -397,7 +466,7 @@ for i in tqdm(range(len(fl2_files))):
 df_fl2 = pd.DataFrame({'name': names, 'label': labels, 't0': t0s, 'tE': tEs, 'u0': u0s, 't0_anomaly': t0_anomalies, 'jacscanomaly_score': jacscanomaly_scores})
 print(df_fl2)
 df_fl2.to_csv(path+'data/reliability_wg6_fl2.csv', index=False)
-"""
+#"""
 
 for i in tqdm(range(len(cep_files))):
     fits_image_filename = cep_files[i] 
@@ -517,6 +586,7 @@ for i in tqdm(range(len(rrlyr_files))):
 df_rrlyr = pd.DataFrame({'name': names, 'label': labels, 't0': t0s, 'tE': tEs, 'u0': u0s, 't0_anomaly': t0_anomalies, 'jacscanomaly_score': jacscanomaly_scores})
 print(df_rrlyr)
 df_rrlyr.to_csv(path+'data/reliability_wg6_rrlyr.csv', index=False)
+quit()
 
 for i in tqdm(range(len(t2cep_files))):
     fits_image_filename = t2cep_files[i] 
